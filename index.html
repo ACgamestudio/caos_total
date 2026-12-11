@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#17132f"><title>CAOS TOTAL — Lance, derrube, ria!</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+  <canvas id="game"></canvas>
+  <div class="vignette"></div>
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="Caos Total"><span class="brand-mark">✹</span><span>CAOS <b>TOTAL</b><small>FÍSICA • FIASCO • DIVERSÃO</small></span></a>
+    <div class="top-actions"><button id="soundBtn" class="icon-btn" aria-label="Som">♫</button><button id="pauseBtn" class="icon-btn" aria-label="Pausar" disabled>Ⅱ</button></div>
+  </header>
+  <section id="hud" class="hud hidden">
+    <div class="hud-stat"><small>PONTUAÇÃO</small><strong id="score">0</strong><em id="multiplier">×1</em></div>
+    <div class="timer-wrap"><div class="timer-label"><span>TEMPO DE CAOS</span><strong id="timer">60</strong></div><div class="timer-track"><div id="timerBar"></div></div></div>
+    <div class="hud-stat right"><small>RECORDE</small><strong id="best">0</strong></div>
+  </section>
+  <div id="toast" class="toast"></div>
+  <div id="aimHint" class="aim-hint hidden">PUXE PARA MIRAR <span>↙</span> SOLTE PARA LANÇAR!</div>
+  <main id="home" class="screen">
+    <div class="hero-copy">
+      <div class="eyebrow"><span class="pulse"></span> FÍSICA 100% DESCONTROLADA</div>
+      <h1>CAOS<br><span>TOTAL</span><i>!</i></h1>
+      <p>Um boneco. Uma missão. <b>Zero dignidade.</b><br>Arremesse, derrube tudo e transforme o desastre em pontos.</p>
+      <div class="hero-buttons"><button id="playBtn" class="primary-btn">JOGAR AGORA <span>↗</span></button><button id="howBtn" class="secondary-btn">COMO JOGAR ?</button></div>
+      <div class="micro-stats"><span>⚡ PARTIDAS DE 60 SEG</span><span>💥 COMBOS ABSURDOS</span><span>🏆 RECORDE LOCAL</span></div>
+    </div>
+    <div class="hero-art" aria-hidden="true"><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="impact-star">POW!</div><div class="hero-character"><div class="char-shadow"></div><div class="char-body"><div class="eye eye-left"></div><div class="eye eye-right"></div><div class="mouth"></div><div class="patch"></div></div><div class="char-arm arm-left"></div><div class="char-arm arm-right"></div><div class="char-leg leg-left"></div><div class="char-leg leg-right"></div></div><div class="floating-box box-one"></div><div class="floating-box box-two"></div><div class="floating-ball"></div><div class="speed-lines"></div></div>
+    <div class="bottom-note"><span>FEITO PARA DAR ERRADO.</span><span>© CAOS TOTAL</span></div>
+  </main>
+  <section id="how" class="modal hidden"><div class="modal-card"><button class="close-btn" data-close>×</button><div class="eyebrow">GUIA DE SOBREVIVÊNCIA</div><h2>É SIMPLES.<br><span>MAIS OU MENOS.</span></h2><div class="guide"><div><b>01</b><span>🖱️</span><p><strong>PUXE</strong><br>Arraste para trás para mirar e carregar força.</p></div><div><b>02</b><span>🚀</span><p><strong>SOLTE</strong><br>O boneco voa. A física decide o resto.</p></div><div><b>03</b><span>💥</span><p><strong>CAUSE CAOS</strong><br>Derrube objetos em sequência para multiplicar pontos.</p></div></div><button class="primary-btn full" id="gotItBtn">ENTENDI. VAMOS AO CAOS!</button></div></section>
+  <section id="pause" class="modal hidden"><div class="modal-card compact"><div class="eyebrow">PAUSA TÁTICA</div><h2>RESPIRA.<br><span>OU NÃO.</span></h2><p>O caos está esperando por você.</p><button class="primary-btn full" id="resumeBtn">CONTINUAR ▶</button><button class="secondary-btn full" id="restartPauseBtn">RECOMEÇAR ↻</button></div></section>
+  <section id="results" class="modal hidden"><div class="modal-card result-card"><div class="result-icon">✹</div><div class="eyebrow">FIM DE RODADA</div><h2 id="resultTitle">CAOS ABSOLUTO!</h2><p id="resultSubtitle">A física vai precisar de terapia.</p><div class="result-score"><small>SUA PONTUAÇÃO</small><strong id="finalScore">0</strong><span id="newRecord" class="record-pill hidden">✦ NOVO RECORDE!</span></div><div class="result-grid"><div><small>OBJETOS DERRUBADOS</small><b id="finalHits">0</b></div><div><small>MELHOR COMBO</small><b id="finalCombo">×1</b></div><div><small>MOEDAS GANHAS</small><b id="finalCoins">0</b></div></div><div class="result-actions"><button class="primary-btn" id="againBtn">REVANCHE ↻</button><button class="secondary-btn" id="shareBtn">COMPARTILHAR ↗</button></div><p class="share-note" id="shareNote"></p></div></section>
+  <footer class="game-footer hidden" id="gameFooter"><span>ARRASTE PARA MIRAR • SOLTE PARA LANÇAR</span><span>ESC / P = PAUSAR</span></footer>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="game.js"></script>
+</body></html>

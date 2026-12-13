@@ -179,3 +179,7 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
   .power { bottom: calc(var(--safe-b) + 8px); } .hint { bottom: calc(var(--safe-b) + 40px); }
 }
 @media (prefers-reduced-motion: reduce) { .logo i, .res-badge, .timer.low, .turbo { animation: none !important; } }
+
+.photo-canvas { width: min(280px, 100%, 40vh); aspect-ratio: 1; align-self: center; border-radius: 18px; border: 3px solid var(--deep); background: #120826; touch-action: none; cursor: grab; }
+.input.name { text-transform: none; font-size: 18px; letter-spacing: 0; padding: 10px; }
+.card .row { width: 100%; } .card .row .btn { flex: 1 1 0; font-size: 12px; padding: 6px 4px; }

@@ -30,7 +30,7 @@
       'scPause', 'btnResume', 'btnRestart', 'btnPauseSettings', 'btnQuit', 'scResult', 'resTitle', 'resBadge', 'resScore', 'resDiff', 'resStars', 'resStats', 'resPhrase', 'resNotes',
       'shareCanvas', 'resCode', 'btnAgain', 'btnNext', 'btnShare', 'btnReplay', 'btnResMenu', 'replayBar', 'btnReplayClose',
       'mdScenarios', 'scnCards', 'mdChars', 'charCards', 'mdChallenges', 'chalCards', 'mdMissions', 'missionList', 'mdRecords', 'recordsBody', 'mdCode', 'codeInput', 'codeMsg', 'btnCodeGo',
-      'mdSettings', 'setMaster', 'setMusic', 'setMute', 'setVibrate', 'rowVibrate', 'setQuick', 'setShake', 'setQuality', 'btnReset', 'scError', 'errMsg', 'btnReload', 'scLoading',
+      'mdSettings', 'mdPhoto', 'setMaster', 'setMusic', 'setMute', 'setVibrate', 'rowVibrate', 'setQuick', 'setShake', 'setQuality', 'btnReset', 'scError', 'errMsg', 'btnReload', 'scLoading',
     ].forEach((id) => (el[id] = $(id)));
   }
   const show = (id) => el[id].classList.remove('hidden');
@@ -141,7 +141,7 @@
     el.modeDesc.textContent = MODES[S.mode].desc;
     const sc = CT.SCENARIOS[S.scn], ch = CT.charById(d.selectedChar);
     el.btnScn.textContent = sc.emoji + ' ' + sc.name;
-    el.btnChar.textContent = '🙂 ' + ch.name;
+    el.btnChar.textContent = '🙂 ' + CT.charName(ch.id);
     el.btnScn.style.display = S.mode === 'desafio' ? 'none' : '';
     const b = getBest(S.mode, S.scn);
     el.menuBest.textContent = S.mode === 'desafio'
@@ -223,7 +223,7 @@
     run = {
       mode, scn, seedBase: o.seed !== undefined ? o.seed : (mode === 'recorde' ? 5000 + scn * 13 : (Math.floor(Math.random() * 1e6) + 1)),
       daily: !!o.daily, code: !!o.code, target: o.target || 0, chal: o.chal || null,
-      launchIdx: 0, score: 0, timeLeft: 60, timerOn: false, ending: false, over: false,
+      launchIdx: 0, levelIdx: 0, launchesInLevel: 0, score: 0, timeLeft: 60, timerOn: false, ending: false, over: false,
       coinsGot: 0, combo: { count: 0, timer: 0, shown: 0 }, launch: null,
       stats: { maxDist: 0, hits: 0, crates: 0, barrels: 0, coins: 0, targets: 0, maxCombo: 0, launches: 0, time: 0, expl: 0, chaos: 0, near: 0 },
       best: o.daily ? (d.daily.date === CT.todayStr() ? d.daily.best : 0) : getBest(mode, scn),
@@ -245,25 +245,42 @@
     const r = run;
     if (r.mode === 'desafio') return { scn: r.chal.scn, seed: r.chal.seed, diff: r.chal.diff, noEvent: true, mode: 'desafio' };
     if (r.mode === 'recorde') return { scn: r.scn, seed: r.seedBase, diff: 1, mode: 'recorde' };
-    return { scn: r.scn, seed: (r.seedBase + r.launchIdx * 7919) >>> 0, diff: Math.min(4, Math.floor(r.launchIdx / 2)), mode: 'caos' };
+    return { scn: r.scn, seed: (r.seedBase + r.levelIdx * 7919) >>> 0, diff: Math.min(4, r.levelIdx), mode: 'caos' };
   }
 
+  // No modo Caos a fase PERSISTE entre lançamentos (a destruição fica). Só vira outra fase quando ela é "limpa".
+  function levelCleared() {
+    const L = E.get(), s = L.stats;
+    if (s.cratesTotal >= 8) return s.cratesDown >= s.cratesTotal * 0.7;
+    return s.moved >= s.dynTotal * 0.6;
+  }
   function nextLaunch(first) {
     const r = run;
-    const persistent = r.mode === 'desafio';
-    if (persistent && !first && E.get()) {
+    let fresh = true, cleared = false;
+    if (!first && E.get() && (r.mode === 'desafio' || r.mode === 'caos')) {
+      cleared = r.mode === 'caos' && levelCleared();
+      fresh = r.mode === 'caos' && (cleared || r.launchesInLevel >= 6);
+    }
+    if (!fresh) {
       E.resetPlayer();
+      r.launchesInLevel++;
     } else {
+      if (!first && r.mode === 'caos') r.levelIdx++;
+      r.launchesInLevel = 1;
       const spec = specFor();
       r.spec = spec;
       E.buildLevel(spec);
       E.spawnPlayer(Save.data.selectedChar);
       flash();
+      if (!first && r.mode === 'caos') {
+        banner(cleared ? 'FASE LIMPA!' : 'NOVA FASE!', cleared ? 'gold' : 'combo', 4);
+        if (cleared) { addScore(400, undefined, undefined, { noMult: true, min: 9e9 }); sfx('target'); }
+      }
     }
     const L = E.get();
     if (!first) { r.launchIdx++; }
     r.attempt++;
-    r.launch = { t: 0, startX: L.anchor.x, maxX: L.anchor.x, slowT: 0, bounces: [], destroyedT: [], chainT: [], pts: 0, active: true, chaosCd: 0, epicCd: 0, rec: r.mode !== 'desafio' };
+    r.launch = { t: 0, startX: L.anchor.x, maxX: L.anchor.x, slowT: 0, bounces: [], destroyedT: [], chainT: [], pts: 0, active: true, chaosCd: 0, epicCd: 0, rec: fresh && r.mode !== 'desafio' };
     r.ptsLog = [];
     L.player.def = CT.charById(Save.data.selectedChar);
     S.state = 'aim'; S.aim.enter = S.time; S.aim.dragging = false;
@@ -1264,11 +1281,109 @@
       el.scnCards.appendChild(card);
     });
   }
+
+  // ---------- personagem com foto ----------
+  const PH = { img: null, x: 0, y: 0, zoom: 1, base: 1, drag: null, dirty: false };
+  function photoDraw() {
+    const cv = document.getElementById('photoCanvas'); if (!cv) return;
+    const c = cv.getContext('2d'), W = cv.width;
+    c.clearRect(0, 0, W, W);
+    c.fillStyle = '#120826'; c.fillRect(0, 0, W, W);
+    if (PH.img) {
+      const sc = PH.base * PH.zoom, w = PH.img.width * sc, h = PH.img.height * sc;
+      c.drawImage(PH.img, W / 2 - w / 2 + PH.x, W / 2 - h / 2 + PH.y, w, h);
+    } else {
+      c.fillStyle = '#b9a6ff'; c.font = '16px sans-serif'; c.textAlign = 'center';
+      c.fillText('Toque em "Escolher foto"', W / 2, W / 2);
+    }
+    // máscara circular
+    const R = W * 0.44;
+    c.save(); c.fillStyle = 'rgba(10,4,24,.72)'; c.beginPath(); c.rect(0, 0, W, W); c.arc(W / 2, W / 2, R, 0, 7, true); c.fill('evenodd'); c.restore();
+    c.strokeStyle = '#ffd23f'; c.lineWidth = 4; c.beginPath(); c.arc(W / 2, W / 2, R, 0, 7); c.stroke();
+  }
+  function photoClamp() {
+    if (!PH.img) return;
+    const W = 280, R = W * 0.44, sc = PH.base * PH.zoom;
+    const mx = Math.max(0, (PH.img.width * sc) / 2 - R), my = Math.max(0, (PH.img.height * sc) / 2 - R);
+    PH.x = Math.max(-mx, Math.min(mx, PH.x)); PH.y = Math.max(-my, Math.min(my, PH.y));
+  }
+  function photoSetImage(img) {
+    PH.img = img; PH.x = 0; PH.y = 0; PH.zoom = 1;
+    const W = 280, R = W * 0.44;
+    PH.base = (R * 2) / Math.min(img.width, img.height); // cobre o círculo
+    document.getElementById('photoZoom').value = 1;
+    PH.dirty = true; photoDraw();
+  }
+  function openPhotoModal() {
+    const d = Save.data;
+    document.getElementById('photoName').value = d.photoName || 'Meu Personagem';
+    PH.img = null; PH.dirty = false;
+    if (d.photo) {
+      const im = new Image();
+      im.onload = () => { PH.img = im; PH.x = 0; PH.y = 0; PH.zoom = 1; PH.base = (280 * 0.88) / Math.min(im.width, im.height); PH.dirty = false; photoDraw(); };
+      im.src = d.photo;
+    }
+    photoDraw();
+    openModal('mdPhoto');
+  }
+  function photoLoadFile(file) {
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) { toast('Imagem muito grande (máx. 25 MB).'); return; }
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => { URL.revokeObjectURL(url); photoSetImage(im); };
+    im.onerror = () => { URL.revokeObjectURL(url); toast('Não consegui abrir essa imagem. Tente JPG ou PNG.'); };
+    im.src = url;
+  }
+  function photoSave() {
+    const d = Save.data;
+    const name = (document.getElementById('photoName').value || '').trim().slice(0, 18) || 'Meu Personagem';
+    if (!PH.img) { toast('Escolha uma foto primeiro 📷'); return; }
+    // recorta a área do círculo para 256x256
+    const out = document.createElement('canvas'); out.width = out.height = 256;
+    const c = out.getContext('2d'), W = 280, R = W * 0.44, k = 256 / (R * 2);
+    const sc = PH.base * PH.zoom, w = PH.img.width * sc, h = PH.img.height * sc;
+    c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 256);
+    c.drawImage(PH.img, (W / 2 - w / 2 + PH.x - (W / 2 - R)) * k, (W / 2 - h / 2 + PH.y - (W / 2 - R)) * k, w * k, h * k);
+    let url = '';
+    try { url = out.toDataURL('image/jpeg', 0.88); } catch (e) { toast('Não consegui processar essa imagem.'); return; }
+    d.photo = url; d.photoName = name;
+    d.selectedChar = 'foto';
+    Save.save();
+    CT.setPhotoFromDataURL(url, (ok) => {
+      if (!ok) { toast('Não consegui usar essa imagem.'); return; }
+      closeModals(); sfx('unlock'); toast('📸 ' + name + ' entrou no jogo!');
+      buildCharCards(); openModal('mdChars'); refreshMenu(); startDemo();
+    });
+  }
+  function removePhoto() {
+    const d = Save.data;
+    d.photo = ''; d.photoName = 'Meu Personagem';
+    if (d.selectedChar === 'foto') d.selectedChar = 'robot';
+    Save.save(); CT.setPhotoFromDataURL('');
+    sfx('click'); buildCharCards(); refreshMenu(); startDemo(); toast('Foto removida.');
+  }
+  function bindPhoto() {
+    const cv = document.getElementById('photoCanvas');
+    const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * (280 / r.width), y: (e.clientY - r.top) * (280 / r.height) }; };
+    cv.addEventListener('pointerdown', (e) => { if (!PH.img) return; PH.drag = { p: pos(e), x: PH.x, y: PH.y }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} cv.style.cursor = 'grabbing'; });
+    cv.addEventListener('pointermove', (e) => { if (!PH.drag) return; const p = pos(e); PH.x = PH.drag.x + (p.x - PH.drag.p.x); PH.y = PH.drag.y + (p.y - PH.drag.p.y); photoClamp(); photoDraw(); });
+    const up = () => { PH.drag = null; cv.style.cursor = 'grab'; };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); const z = document.getElementById('photoZoom'); z.value = Math.max(1, Math.min(3, +z.value - Math.sign(e.deltaY) * 0.1)); z.oninput(); }, { passive: false });
+    const z = document.getElementById('photoZoom');
+    z.oninput = () => { PH.zoom = +z.value; photoClamp(); photoDraw(); };
+    const f = document.getElementById('photoFile');
+    document.getElementById('btnPhotoPick').onclick = () => { sfx('click'); f.value = ''; f.click(); };
+    f.onchange = () => photoLoadFile(f.files && f.files[0]);
+    document.getElementById('btnPhotoSave').onclick = photoSave;
+  }
+
   function buildCharCards() {
     el.charCards.innerHTML = '';
     const d = Save.data;
     CT.CHARS.forEach((ch) => {
-      const owned = d.unlockedChars.includes(ch.id);
+      const owned = ch.photo ? !!(d.photo && CT.photoCanvas) : d.unlockedChars.includes(ch.id);
       const card = document.createElement('div');
       card.className = 'card' + (d.selectedChar === ch.id ? ' sel' : '') + (owned ? '' : '');
       const cv = document.createElement('canvas');
@@ -1276,10 +1391,28 @@
       CT.drawCharIcon(cv.getContext('2d'), ch.id, 76, 82, 56);
       const bars = Object.keys(ch.bars).map((k) => '<div>' + k + '<div class="bar"><i style="width:' + ch.bars[k] * 100 + '%"></i></div></div>').join('');
       card.appendChild(cv);
-      const h = document.createElement('h3'); h.textContent = ch.name; card.appendChild(h);
+      const h = document.createElement('h3'); h.textContent = CT.charName(ch.id); card.appendChild(h);
       const p = document.createElement('div'); p.textContent = ch.blurb; card.appendChild(p);
       const bw = document.createElement('div'); bw.className = 'bars'; bw.innerHTML = bars; card.appendChild(bw);
       const btn = document.createElement('button'); btn.className = 'btn';
+      if (ch.photo) {
+        const row = document.createElement('div'); row.className = 'row';
+        if (!owned) {
+          btn.textContent = '📷 Escolher foto'; btn.classList.add('primary');
+          btn.onclick = () => { sfx('click'); openPhotoModal(); };
+          row.appendChild(btn);
+        } else {
+          if (d.selectedChar === ch.id) { btn.textContent = '✔ Selecionado'; btn.disabled = true; }
+          else { btn.textContent = 'Escolher'; btn.onclick = () => { d.selectedChar = ch.id; Save.save(); sfx('click'); buildCharCards(); refreshMenu(); startDemo(); }; }
+          const b2 = document.createElement('button'); b2.className = 'btn'; b2.textContent = '✏ Editar';
+          b2.onclick = () => { sfx('click'); openPhotoModal(); };
+          const b3 = document.createElement('button'); b3.className = 'btn'; b3.textContent = '🗑';
+          b3.title = 'Remover foto';
+          b3.onclick = () => removePhoto();
+          row.appendChild(btn); row.appendChild(b2); row.appendChild(b3);
+        }
+        card.appendChild(row); el.charCards.appendChild(card); return;
+      }
       if (d.selectedChar === ch.id) { btn.textContent = '✔ Selecionado'; btn.disabled = true; }
       else if (owned) { btn.textContent = 'Escolher'; btn.onclick = () => { d.selectedChar = ch.id; Save.save(); sfx('click'); buildCharCards(); refreshMenu(); startDemo(); }; }
       else {
@@ -1382,6 +1515,7 @@
     el.modePills.querySelectorAll('button').forEach((b) => (b.onclick = () => { A.unlock(); sfx('click'); S.mode = b.dataset.mode; Save.data.mode = S.mode; Save.save(); refreshMenu(); }));
     el.btnPlay.onclick = onPlay;
     el.btnScn.onclick = () => { A.unlock(); sfx('click'); buildScnCards(); openModal('mdScenarios'); };
+    bindPhoto();
     el.btnChar.onclick = () => { A.unlock(); sfx('click'); buildCharCards(); openModal('mdChars'); };
     el.btnMissions.onclick = () => { A.unlock(); sfx('click'); buildMissions(); openModal('mdMissions'); };
     el.btnRecords.onclick = () => { A.unlock(); sfx('click'); buildRecords(); openModal('mdRecords'); };
@@ -1451,6 +1585,8 @@
     S.mode = Save.data.mode || 'caos';
     if (!CT.SCENARIOS[Save.data.selectedScn] || !unlockedScn(Save.data.selectedScn)) Save.data.selectedScn = 0;
     S.scn = Save.data.selectedScn;
+    if (Save.data.photo) CT.setPhotoFromDataURL(Save.data.photo, (ok) => { if (ok) { if (S.state === 'menu') startDemo(); } else if (Save.data.selectedChar === 'foto') { Save.data.selectedChar = 'robot'; Save.save(); refreshMenu(); } });
+    else if (Save.data.selectedChar === 'foto') Save.data.selectedChar = 'robot';
     A.apply(Save.data.settings);
     applyQuality();
     sizeFx();

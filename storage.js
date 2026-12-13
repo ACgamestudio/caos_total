@@ -20,6 +20,8 @@
       missions: { list: [], done: 0 },
       stats: { games: 0, crates: 0, barrels: 0, coins: 0, targets: 0, maxCombo: 0, maxDist: 0 },
       tutorialSeen: false,
+      photo: '',
+      photoName: 'Meu Personagem',
     };
   }
 

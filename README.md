@@ -62,3 +62,9 @@ Dica: para criar um novo cenário, adicione um objeto em `CT.SCENARIOS` (levels.
 
 ## ⚙ Desempenho
 Qualidade **Automática** reduz resolução, sombras e partículas se o FPS cair. A aba inativa pausa o jogo e o áudio. Erros (ex.: sem WebGL) aparecem numa tela clara com botão de recarregar.
+
+
+## Novidades
+
+- **Mundo persistente no modo Caos:** o que você destrói continua destruído entre os lançamentos. A fase só é trocada quando você limpa ~70% (**FASE LIMPA!** +400 pontos) ou depois de 6 lançamentos (**NOVA FASE!**). O modo Recorde continua recomeçando a cada tentativa, de propósito (mesma fase = comparação justa).
+- **Personagem com foto:** em *Personagens → Meu Personagem* escolha uma foto, ajuste no círculo (arraste + zoom), dê um nome e pronto. A foto é reduzida para 256×256 e guardada apenas no LocalStorage do seu aparelho; nada é enviado para servidor algum. Ela também aparece no cartão de compartilhamento. Use fotos de pessoas que topam a brincadeira.

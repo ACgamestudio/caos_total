@@ -155,6 +155,17 @@
   </div>
 </section>
 
+<section id="mdPhoto" class="modal hidden">
+  <div class="panel narrow"><button class="x" data-close>✕</button><h2>Meu personagem 📸</h2>
+    <p class="sub">Escolha uma foto e ajuste o rosto no círculo (arraste e use o zoom). A imagem fica <b>só neste aparelho</b> — nada é enviado. Use fotos de quem topar a brincadeira 😄</p>
+    <canvas id="photoCanvas" width="280" height="280" class="photo-canvas"></canvas>
+    <label class="set"><span>🔍 Zoom</span><input id="photoZoom" type="range" min="1" max="3" step="0.02" value="1"></label>
+    <input id="photoName" class="input name" maxlength="18" placeholder="Nome do personagem" autocomplete="off" spellcheck="false">
+    <div class="row"><button id="btnPhotoPick" class="btn">📷 Escolher foto</button><button id="btnPhotoSave" class="btn primary">✔ Usar</button></div>
+    <input id="photoFile" type="file" accept="image/*" hidden>
+  </div>
+</section>
+
 <!-- ================= ERRO / CARREGANDO ================= -->
 <section id="scError" class="screen dim hidden">
   <div class="panel narrow"><h2>Ops! 😵</h2><p id="errMsg" class="sub"></p><button id="btnReload" class="btn big primary">↻ Recarregar</button></div>

@@ -12,8 +12,37 @@
       blurb: 'Lançamento potente e turbo extra no ar.', bars: { Força: 0.9, Quique: 0.4, Peso: 0.55 } },
     { id: 'gelatina', name: 'Gelatina Maluca', cost: 650, power: 0.92, bounce: 0.88, mass: 1.0, turbo: 1.0, hard: 0.8, r: 0.64,
       blurb: 'Quique máximo e bônus de ricochete.', bars: { Força: 0.45, Quique: 1.0, Peso: 0.25 } },
+    { id: 'foto', name: 'Meu Personagem', cost: 0, photo: true, power: 1.0, bounce: 0.5, mass: 2.2, turbo: 1.15, hard: 1.1, r: 0.62,
+      blurb: 'Seu rosto vira o herói do caos! A foto fica só no seu aparelho.', bars: { Força: 0.7, Quique: 0.55, Peso: 0.6 } },
   ];
   CT.charById = (id) => CT.CHARS.find((c) => c.id === id) || CT.CHARS[0];
+  CT.charName = (id) => (id === 'foto' ? ((CT.Save && CT.Save.data.photoName) || 'Meu Personagem') : CT.charById(id).name);
+
+  // ---- foto personalizada (fica só no aparelho) ----
+  CT.photoCanvas = null; CT.photoVer = 0;
+  CT.setPhotoFromDataURL = function (url, cb) {
+    if (!url) { CT.photoCanvas = null; CT.photoVer++; if (cb) cb(false); return; }
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 256;
+      cv.getContext('2d').drawImage(img, 0, 0, 256, 256);
+      CT.photoCanvas = cv; CT.photoVer++;
+      if (cb) cb(true);
+    };
+    img.onerror = () => { CT.photoCanvas = null; CT.photoVer++; if (cb) cb(false); };
+    img.src = url;
+  };
+  CT.photoTexture = function () {
+    if (!CT.photoCanvas) return null;
+    if (!CT._ptex || CT._ptexVer !== CT.photoVer) {
+      if (CT._ptex) CT._ptex.dispose();
+      const t = new window.THREE.CanvasTexture(CT.photoCanvas);
+      t.colorSpace = window.THREE.SRGBColorSpace; t.anisotropy = 4;
+      CT._ptex = t; CT._ptexVer = CT.photoVer;
+    }
+    return CT._ptex;
+  };
 
   // ================= 3D =================
   CT.makeCharacter = function (id) {
@@ -24,10 +53,12 @@
 
     const M = (color, o) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.55, metalness: 0.05 }, o || {}));
     const dark = new THREE.MeshBasicMaterial({ color: 0x1a0b33, side: THREE.BackSide });
-    const sph = new THREE.SphereGeometry(1, 28, 18);
-    const box = new THREE.BoxGeometry(1, 1, 1);
-    const cyl = new THREE.CylinderGeometry(1, 1, 1, 14);
-    const cap = new THREE.CapsuleGeometry(0.5, 1, 6, 12);
+    const G = CT._charGeo || (CT._charGeo = (function () {
+      const cz = new THREE.CylinderGeometry(1, 1, 1, 40); cz.rotateX(Math.PI / 2);
+      return { sph: new THREE.SphereGeometry(1, 28, 18), box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(1, 1, 1, 14), cap: new THREE.CapsuleGeometry(0.5, 1, 6, 12), cylZ: cz, torus: new THREE.TorusGeometry(0.62, 0.06, 8, 40) };
+    })());
+    const sph = G.sph, box = G.box, cyl = G.cyl, cap = G.cap;
+    if (id === 'foto' && !CT.photoCanvas) id = 'robot';
 
     function S(geo, mat, sx, sy, sz, x, y, z, parent, outline) {
       const m = new THREE.Mesh(geo, mat);
@@ -68,7 +99,21 @@
     }
 
     parts.id = id;
-    if (id === 'robot') {
+    if (id === 'foto') {
+      const rim = M(0xff8a1f, { roughness: 0.4 });
+      const yellow = M(0xffd23f, { roughness: 0.35 });
+      const faceMat = new THREE.MeshBasicMaterial({ map: CT.photoTexture() });
+      const backMat = M(0x7c3aed);
+      const coin = S(G.cylZ, [rim, faceMat, backMat], 0.62, 0.62, 0.34, 0, 0, 0, body, true);
+      const ring = new THREE.Mesh(G.torus, yellow);
+      ring.position.z = 0.17; ring.castShadow = true; body.add(ring);
+      parts.pmouth = S(sph, mouthMat, 0.001, 0.001, 0.05, 0, -0.26, 0.2, body, false);
+      parts.armL = limb(body, -0.66, 0.0, yellow, 0.5, 0.12);
+      parts.armR = limb(body, 0.66, 0.0, yellow, 0.5, 0.12);
+      parts.legL = limb(body, -0.26, -0.58, rim, 0.34, 0.14);
+      parts.legR = limb(body, 0.26, -0.58, rim, 0.34, 0.14);
+      parts.coin = coin;
+    } else if (id === 'robot') {
       const metal = M(0x6d5cff, { metalness: 0.35, roughness: 0.4 });
       const light = M(0xdfe6ff, { metalness: 0.3, roughness: 0.35 });
       const orange = M(0xff8a1f, { emissive: 0x552200, emissiveIntensity: 0.4 });
@@ -183,6 +228,13 @@
           case 'win': eyeS = 0.55; mw = 0.3; mh = 0.2; break;
           default: mw = 0.2; mh = 0.09 + Math.sin(t * 2) * 0.01; if (Math.sin(t * 1.7) > 0.985) eyeS = 0.1;
         }
+        if (parts.pmouth) {
+          let tw = 0.001, th = 0.001;
+          switch (st.expr) { case 'fly': tw = 0.15; th = 0.2; break; case 'hit': tw = 0.22; th = 0.27; break; case 'dizzy': tw = 0.1; th = 0.1; break; case 'win': tw = 0.24; th = 0.12; break; case 'aim': tw = 0.09; th = 0.03; break; }
+          st.pw = CT.damp(st.pw || 0.001, tw, 22, dt); st.ph = CT.damp(st.ph || 0.001, th, 22, dt);
+          parts.pmouth.scale.set(st.pw, st.ph, 0.05);
+          parts.coin.rotation.y = Math.sin(t * 28) * 0.35 * st.sq;
+        }
         if (parts.eyeL) {
           st.eyeS = CT.damp(st.eyeS, eyeS, 25, dt);
           st.mouthW = CT.damp(st.mouthW, mw, 18, dt);
@@ -231,7 +283,15 @@
       c.fillStyle = '#5b0f2a';
       c.beginPath(); c.ellipse(0, y, w, h, 0, 0, 7); c.fill(); c.stroke();
     };
-    if (id === 'robot') {
+    if (id === 'foto') {
+      c.fillStyle = '#ffd23f';
+      c.beginPath(); c.arc(0, 0, r * 1.0, 0, 7); c.fill(); c.stroke();
+      c.save(); c.beginPath(); c.arc(0, 0, r * 0.88, 0, 7); c.clip();
+      if (CT.photoCanvas) c.drawImage(CT.photoCanvas, -r * 0.88, -r * 0.88, r * 1.76, r * 1.76);
+      else { c.fillStyle = '#4b2fa6'; c.fillRect(-r, -r, r * 2, r * 2); c.fillStyle = '#fff'; c.font = Math.round(r) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('📷', 0, 0); }
+      c.restore();
+      c.beginPath(); c.arc(0, 0, r * 0.88, 0, 7); c.stroke();
+    } else if (id === 'robot') {
       c.fillStyle = '#ff8a1f';
       c.beginPath(); c.arc(0, -r * 1.02, r * 0.1, 0, 7); c.fill(); c.stroke();
       c.beginPath(); c.moveTo(0, -r * 0.8); c.lineTo(0, -r * 0.95); c.stroke();

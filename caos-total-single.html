@@ -190,6 +190,10 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
 }
 @media (prefers-reduced-motion: reduce) { .logo i, .res-badge, .timer.low, .turbo { animation: none !important; } }
 
+.photo-canvas { width: min(280px, 100%, 40vh); aspect-ratio: 1; align-self: center; border-radius: 18px; border: 3px solid var(--deep); background: #120826; touch-action: none; cursor: grab; }
+.input.name { text-transform: none; font-size: 18px; letter-spacing: 0; padding: 10px; }
+.card .row { width: 100%; } .card .row .btn { flex: 1 1 0; font-size: 12px; padding: 6px 4px; }
+
 </style>
 </head>
 <body>
@@ -334,6 +338,17 @@ button { font-family: inherit; cursor: pointer; color: inherit; }
       <select id="setQuality"><option value="auto">Automática</option><option value="high">Alta</option><option value="med">Média</option><option value="low">Baixa</option></select></label>
     <p class="sub small">Teclado: setas/WASD ajustam a mira · Espaço lança e usa o turbo · P pausa · R reinicia · M silencia.</p>
     <button id="btnReset" class="btn danger">🗑 Apagar progresso</button>
+  </div>
+</section>
+
+<section id="mdPhoto" class="modal hidden">
+  <div class="panel narrow"><button class="x" data-close>✕</button><h2>Meu personagem 📸</h2>
+    <p class="sub">Escolha uma foto e ajuste o rosto no círculo (arraste e use o zoom). A imagem fica <b>só neste aparelho</b> — nada é enviado. Use fotos de quem topar a brincadeira 😄</p>
+    <canvas id="photoCanvas" width="280" height="280" class="photo-canvas"></canvas>
+    <label class="set"><span>🔍 Zoom</span><input id="photoZoom" type="range" min="1" max="3" step="0.02" value="1"></label>
+    <input id="photoName" class="input name" maxlength="18" placeholder="Nome do personagem" autocomplete="off" spellcheck="false">
+    <div class="row"><button id="btnPhotoPick" class="btn">📷 Escolher foto</button><button id="btnPhotoSave" class="btn primary">✔ Usar</button></div>
+    <input id="photoFile" type="file" accept="image/*" hidden>
   </div>
 </section>
 
@@ -4685,6 +4700,8 @@ three/build/three.module.js:
       missions: { list: [], done: 0 },
       stats: { games: 0, crates: 0, barrels: 0, coins: 0, targets: 0, maxCombo: 0, maxDist: 0 },
       tutorialSeen: false,
+      photo: '',
+      photoName: 'Meu Personagem',
     };
   }
 
@@ -5039,8 +5056,37 @@ three/build/three.module.js:
       blurb: 'Lançamento potente e turbo extra no ar.', bars: { Força: 0.9, Quique: 0.4, Peso: 0.55 } },
     { id: 'gelatina', name: 'Gelatina Maluca', cost: 650, power: 0.92, bounce: 0.88, mass: 1.0, turbo: 1.0, hard: 0.8, r: 0.64,
       blurb: 'Quique máximo e bônus de ricochete.', bars: { Força: 0.45, Quique: 1.0, Peso: 0.25 } },
+    { id: 'foto', name: 'Meu Personagem', cost: 0, photo: true, power: 1.0, bounce: 0.5, mass: 2.2, turbo: 1.15, hard: 1.1, r: 0.62,
+      blurb: 'Seu rosto vira o herói do caos! A foto fica só no seu aparelho.', bars: { Força: 0.7, Quique: 0.55, Peso: 0.6 } },
   ];
   CT.charById = (id) => CT.CHARS.find((c) => c.id === id) || CT.CHARS[0];
+  CT.charName = (id) => (id === 'foto' ? ((CT.Save && CT.Save.data.photoName) || 'Meu Personagem') : CT.charById(id).name);
+
+  // ---- foto personalizada (fica só no aparelho) ----
+  CT.photoCanvas = null; CT.photoVer = 0;
+  CT.setPhotoFromDataURL = function (url, cb) {
+    if (!url) { CT.photoCanvas = null; CT.photoVer++; if (cb) cb(false); return; }
+    const img = new Image();
+    img.onload = () => {
+      const cv = document.createElement('canvas');
+      cv.width = cv.height = 256;
+      cv.getContext('2d').drawImage(img, 0, 0, 256, 256);
+      CT.photoCanvas = cv; CT.photoVer++;
+      if (cb) cb(true);
+    };
+    img.onerror = () => { CT.photoCanvas = null; CT.photoVer++; if (cb) cb(false); };
+    img.src = url;
+  };
+  CT.photoTexture = function () {
+    if (!CT.photoCanvas) return null;
+    if (!CT._ptex || CT._ptexVer !== CT.photoVer) {
+      if (CT._ptex) CT._ptex.dispose();
+      const t = new window.THREE.CanvasTexture(CT.photoCanvas);
+      t.colorSpace = window.THREE.SRGBColorSpace; t.anisotropy = 4;
+      CT._ptex = t; CT._ptexVer = CT.photoVer;
+    }
+    return CT._ptex;
+  };
 
   // ================= 3D =================
   CT.makeCharacter = function (id) {
@@ -5051,10 +5097,12 @@ three/build/three.module.js:
 
     const M = (color, o) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.55, metalness: 0.05 }, o || {}));
     const dark = new THREE.MeshBasicMaterial({ color: 0x1a0b33, side: THREE.BackSide });
-    const sph = new THREE.SphereGeometry(1, 28, 18);
-    const box = new THREE.BoxGeometry(1, 1, 1);
-    const cyl = new THREE.CylinderGeometry(1, 1, 1, 14);
-    const cap = new THREE.CapsuleGeometry(0.5, 1, 6, 12);
+    const G = CT._charGeo || (CT._charGeo = (function () {
+      const cz = new THREE.CylinderGeometry(1, 1, 1, 40); cz.rotateX(Math.PI / 2);
+      return { sph: new THREE.SphereGeometry(1, 28, 18), box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(1, 1, 1, 14), cap: new THREE.CapsuleGeometry(0.5, 1, 6, 12), cylZ: cz, torus: new THREE.TorusGeometry(0.62, 0.06, 8, 40) };
+    })());
+    const sph = G.sph, box = G.box, cyl = G.cyl, cap = G.cap;
+    if (id === 'foto' && !CT.photoCanvas) id = 'robot';
 
     function S(geo, mat, sx, sy, sz, x, y, z, parent, outline) {
       const m = new THREE.Mesh(geo, mat);
@@ -5095,7 +5143,21 @@ three/build/three.module.js:
     }
 
     parts.id = id;
-    if (id === 'robot') {
+    if (id === 'foto') {
+      const rim = M(0xff8a1f, { roughness: 0.4 });
+      const yellow = M(0xffd23f, { roughness: 0.35 });
+      const faceMat = new THREE.MeshBasicMaterial({ map: CT.photoTexture() });
+      const backMat = M(0x7c3aed);
+      const coin = S(G.cylZ, [rim, faceMat, backMat], 0.62, 0.62, 0.34, 0, 0, 0, body, true);
+      const ring = new THREE.Mesh(G.torus, yellow);
+      ring.position.z = 0.17; ring.castShadow = true; body.add(ring);
+      parts.pmouth = S(sph, mouthMat, 0.001, 0.001, 0.05, 0, -0.26, 0.2, body, false);
+      parts.armL = limb(body, -0.66, 0.0, yellow, 0.5, 0.12);
+      parts.armR = limb(body, 0.66, 0.0, yellow, 0.5, 0.12);
+      parts.legL = limb(body, -0.26, -0.58, rim, 0.34, 0.14);
+      parts.legR = limb(body, 0.26, -0.58, rim, 0.34, 0.14);
+      parts.coin = coin;
+    } else if (id === 'robot') {
       const metal = M(0x6d5cff, { metalness: 0.35, roughness: 0.4 });
       const light = M(0xdfe6ff, { metalness: 0.3, roughness: 0.35 });
       const orange = M(0xff8a1f, { emissive: 0x552200, emissiveIntensity: 0.4 });
@@ -5210,6 +5272,13 @@ three/build/three.module.js:
           case 'win': eyeS = 0.55; mw = 0.3; mh = 0.2; break;
           default: mw = 0.2; mh = 0.09 + Math.sin(t * 2) * 0.01; if (Math.sin(t * 1.7) > 0.985) eyeS = 0.1;
         }
+        if (parts.pmouth) {
+          let tw = 0.001, th = 0.001;
+          switch (st.expr) { case 'fly': tw = 0.15; th = 0.2; break; case 'hit': tw = 0.22; th = 0.27; break; case 'dizzy': tw = 0.1; th = 0.1; break; case 'win': tw = 0.24; th = 0.12; break; case 'aim': tw = 0.09; th = 0.03; break; }
+          st.pw = CT.damp(st.pw || 0.001, tw, 22, dt); st.ph = CT.damp(st.ph || 0.001, th, 22, dt);
+          parts.pmouth.scale.set(st.pw, st.ph, 0.05);
+          parts.coin.rotation.y = Math.sin(t * 28) * 0.35 * st.sq;
+        }
         if (parts.eyeL) {
           st.eyeS = CT.damp(st.eyeS, eyeS, 25, dt);
           st.mouthW = CT.damp(st.mouthW, mw, 18, dt);
@@ -5258,7 +5327,15 @@ three/build/three.module.js:
       c.fillStyle = '#5b0f2a';
       c.beginPath(); c.ellipse(0, y, w, h, 0, 0, 7); c.fill(); c.stroke();
     };
-    if (id === 'robot') {
+    if (id === 'foto') {
+      c.fillStyle = '#ffd23f';
+      c.beginPath(); c.arc(0, 0, r * 1.0, 0, 7); c.fill(); c.stroke();
+      c.save(); c.beginPath(); c.arc(0, 0, r * 0.88, 0, 7); c.clip();
+      if (CT.photoCanvas) c.drawImage(CT.photoCanvas, -r * 0.88, -r * 0.88, r * 1.76, r * 1.76);
+      else { c.fillStyle = '#4b2fa6'; c.fillRect(-r, -r, r * 2, r * 2); c.fillStyle = '#fff'; c.font = Math.round(r) + 'px sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('📷', 0, 0); }
+      c.restore();
+      c.beginPath(); c.arc(0, 0, r * 0.88, 0, 7); c.stroke();
+    } else if (id === 'robot') {
       c.fillStyle = '#ff8a1f';
       c.beginPath(); c.arc(0, -r * 1.02, r * 0.1, 0, 7); c.fill(); c.stroke();
       c.beginPath(); c.moveTo(0, -r * 0.8); c.lineTo(0, -r * 0.95); c.stroke();
@@ -6931,7 +7008,7 @@ three/build/three.module.js:
       'scPause', 'btnResume', 'btnRestart', 'btnPauseSettings', 'btnQuit', 'scResult', 'resTitle', 'resBadge', 'resScore', 'resDiff', 'resStars', 'resStats', 'resPhrase', 'resNotes',
       'shareCanvas', 'resCode', 'btnAgain', 'btnNext', 'btnShare', 'btnReplay', 'btnResMenu', 'replayBar', 'btnReplayClose',
       'mdScenarios', 'scnCards', 'mdChars', 'charCards', 'mdChallenges', 'chalCards', 'mdMissions', 'missionList', 'mdRecords', 'recordsBody', 'mdCode', 'codeInput', 'codeMsg', 'btnCodeGo',
-      'mdSettings', 'setMaster', 'setMusic', 'setMute', 'setVibrate', 'rowVibrate', 'setQuick', 'setShake', 'setQuality', 'btnReset', 'scError', 'errMsg', 'btnReload', 'scLoading',
+      'mdSettings', 'mdPhoto', 'setMaster', 'setMusic', 'setMute', 'setVibrate', 'rowVibrate', 'setQuick', 'setShake', 'setQuality', 'btnReset', 'scError', 'errMsg', 'btnReload', 'scLoading',
     ].forEach((id) => (el[id] = $(id)));
   }
   const show = (id) => el[id].classList.remove('hidden');
@@ -7042,7 +7119,7 @@ three/build/three.module.js:
     el.modeDesc.textContent = MODES[S.mode].desc;
     const sc = CT.SCENARIOS[S.scn], ch = CT.charById(d.selectedChar);
     el.btnScn.textContent = sc.emoji + ' ' + sc.name;
-    el.btnChar.textContent = '🙂 ' + ch.name;
+    el.btnChar.textContent = '🙂 ' + CT.charName(ch.id);
     el.btnScn.style.display = S.mode === 'desafio' ? 'none' : '';
     const b = getBest(S.mode, S.scn);
     el.menuBest.textContent = S.mode === 'desafio'
@@ -7124,7 +7201,7 @@ three/build/three.module.js:
     run = {
       mode, scn, seedBase: o.seed !== undefined ? o.seed : (mode === 'recorde' ? 5000 + scn * 13 : (Math.floor(Math.random() * 1e6) + 1)),
       daily: !!o.daily, code: !!o.code, target: o.target || 0, chal: o.chal || null,
-      launchIdx: 0, score: 0, timeLeft: 60, timerOn: false, ending: false, over: false,
+      launchIdx: 0, levelIdx: 0, launchesInLevel: 0, score: 0, timeLeft: 60, timerOn: false, ending: false, over: false,
       coinsGot: 0, combo: { count: 0, timer: 0, shown: 0 }, launch: null,
       stats: { maxDist: 0, hits: 0, crates: 0, barrels: 0, coins: 0, targets: 0, maxCombo: 0, launches: 0, time: 0, expl: 0, chaos: 0, near: 0 },
       best: o.daily ? (d.daily.date === CT.todayStr() ? d.daily.best : 0) : getBest(mode, scn),
@@ -7146,25 +7223,42 @@ three/build/three.module.js:
     const r = run;
     if (r.mode === 'desafio') return { scn: r.chal.scn, seed: r.chal.seed, diff: r.chal.diff, noEvent: true, mode: 'desafio' };
     if (r.mode === 'recorde') return { scn: r.scn, seed: r.seedBase, diff: 1, mode: 'recorde' };
-    return { scn: r.scn, seed: (r.seedBase + r.launchIdx * 7919) >>> 0, diff: Math.min(4, Math.floor(r.launchIdx / 2)), mode: 'caos' };
+    return { scn: r.scn, seed: (r.seedBase + r.levelIdx * 7919) >>> 0, diff: Math.min(4, r.levelIdx), mode: 'caos' };
   }
 
+  // No modo Caos a fase PERSISTE entre lançamentos (a destruição fica). Só vira outra fase quando ela é "limpa".
+  function levelCleared() {
+    const L = E.get(), s = L.stats;
+    if (s.cratesTotal >= 8) return s.cratesDown >= s.cratesTotal * 0.7;
+    return s.moved >= s.dynTotal * 0.6;
+  }
   function nextLaunch(first) {
     const r = run;
-    const persistent = r.mode === 'desafio';
-    if (persistent && !first && E.get()) {
+    let fresh = true, cleared = false;
+    if (!first && E.get() && (r.mode === 'desafio' || r.mode === 'caos')) {
+      cleared = r.mode === 'caos' && levelCleared();
+      fresh = r.mode === 'caos' && (cleared || r.launchesInLevel >= 6);
+    }
+    if (!fresh) {
       E.resetPlayer();
+      r.launchesInLevel++;
     } else {
+      if (!first && r.mode === 'caos') r.levelIdx++;
+      r.launchesInLevel = 1;
       const spec = specFor();
       r.spec = spec;
       E.buildLevel(spec);
       E.spawnPlayer(Save.data.selectedChar);
       flash();
+      if (!first && r.mode === 'caos') {
+        banner(cleared ? 'FASE LIMPA!' : 'NOVA FASE!', cleared ? 'gold' : 'combo', 4);
+        if (cleared) { addScore(400, undefined, undefined, { noMult: true, min: 9e9 }); sfx('target'); }
+      }
     }
     const L = E.get();
     if (!first) { r.launchIdx++; }
     r.attempt++;
-    r.launch = { t: 0, startX: L.anchor.x, maxX: L.anchor.x, slowT: 0, bounces: [], destroyedT: [], chainT: [], pts: 0, active: true, chaosCd: 0, epicCd: 0, rec: r.mode !== 'desafio' };
+    r.launch = { t: 0, startX: L.anchor.x, maxX: L.anchor.x, slowT: 0, bounces: [], destroyedT: [], chainT: [], pts: 0, active: true, chaosCd: 0, epicCd: 0, rec: fresh && r.mode !== 'desafio' };
     r.ptsLog = [];
     L.player.def = CT.charById(Save.data.selectedChar);
     S.state = 'aim'; S.aim.enter = S.time; S.aim.dragging = false;
@@ -8165,11 +8259,109 @@ three/build/three.module.js:
       el.scnCards.appendChild(card);
     });
   }
+
+  // ---------- personagem com foto ----------
+  const PH = { img: null, x: 0, y: 0, zoom: 1, base: 1, drag: null, dirty: false };
+  function photoDraw() {
+    const cv = document.getElementById('photoCanvas'); if (!cv) return;
+    const c = cv.getContext('2d'), W = cv.width;
+    c.clearRect(0, 0, W, W);
+    c.fillStyle = '#120826'; c.fillRect(0, 0, W, W);
+    if (PH.img) {
+      const sc = PH.base * PH.zoom, w = PH.img.width * sc, h = PH.img.height * sc;
+      c.drawImage(PH.img, W / 2 - w / 2 + PH.x, W / 2 - h / 2 + PH.y, w, h);
+    } else {
+      c.fillStyle = '#b9a6ff'; c.font = '16px sans-serif'; c.textAlign = 'center';
+      c.fillText('Toque em "Escolher foto"', W / 2, W / 2);
+    }
+    // máscara circular
+    const R = W * 0.44;
+    c.save(); c.fillStyle = 'rgba(10,4,24,.72)'; c.beginPath(); c.rect(0, 0, W, W); c.arc(W / 2, W / 2, R, 0, 7, true); c.fill('evenodd'); c.restore();
+    c.strokeStyle = '#ffd23f'; c.lineWidth = 4; c.beginPath(); c.arc(W / 2, W / 2, R, 0, 7); c.stroke();
+  }
+  function photoClamp() {
+    if (!PH.img) return;
+    const W = 280, R = W * 0.44, sc = PH.base * PH.zoom;
+    const mx = Math.max(0, (PH.img.width * sc) / 2 - R), my = Math.max(0, (PH.img.height * sc) / 2 - R);
+    PH.x = Math.max(-mx, Math.min(mx, PH.x)); PH.y = Math.max(-my, Math.min(my, PH.y));
+  }
+  function photoSetImage(img) {
+    PH.img = img; PH.x = 0; PH.y = 0; PH.zoom = 1;
+    const W = 280, R = W * 0.44;
+    PH.base = (R * 2) / Math.min(img.width, img.height); // cobre o círculo
+    document.getElementById('photoZoom').value = 1;
+    PH.dirty = true; photoDraw();
+  }
+  function openPhotoModal() {
+    const d = Save.data;
+    document.getElementById('photoName').value = d.photoName || 'Meu Personagem';
+    PH.img = null; PH.dirty = false;
+    if (d.photo) {
+      const im = new Image();
+      im.onload = () => { PH.img = im; PH.x = 0; PH.y = 0; PH.zoom = 1; PH.base = (280 * 0.88) / Math.min(im.width, im.height); PH.dirty = false; photoDraw(); };
+      im.src = d.photo;
+    }
+    photoDraw();
+    openModal('mdPhoto');
+  }
+  function photoLoadFile(file) {
+    if (!file) return;
+    if (file.size > 25 * 1024 * 1024) { toast('Imagem muito grande (máx. 25 MB).'); return; }
+    const url = URL.createObjectURL(file);
+    const im = new Image();
+    im.onload = () => { URL.revokeObjectURL(url); photoSetImage(im); };
+    im.onerror = () => { URL.revokeObjectURL(url); toast('Não consegui abrir essa imagem. Tente JPG ou PNG.'); };
+    im.src = url;
+  }
+  function photoSave() {
+    const d = Save.data;
+    const name = (document.getElementById('photoName').value || '').trim().slice(0, 18) || 'Meu Personagem';
+    if (!PH.img) { toast('Escolha uma foto primeiro 📷'); return; }
+    // recorta a área do círculo para 256x256
+    const out = document.createElement('canvas'); out.width = out.height = 256;
+    const c = out.getContext('2d'), W = 280, R = W * 0.44, k = 256 / (R * 2);
+    const sc = PH.base * PH.zoom, w = PH.img.width * sc, h = PH.img.height * sc;
+    c.fillStyle = '#fff'; c.fillRect(0, 0, 256, 256);
+    c.drawImage(PH.img, (W / 2 - w / 2 + PH.x - (W / 2 - R)) * k, (W / 2 - h / 2 + PH.y - (W / 2 - R)) * k, w * k, h * k);
+    let url = '';
+    try { url = out.toDataURL('image/jpeg', 0.88); } catch (e) { toast('Não consegui processar essa imagem.'); return; }
+    d.photo = url; d.photoName = name;
+    d.selectedChar = 'foto';
+    Save.save();
+    CT.setPhotoFromDataURL(url, (ok) => {
+      if (!ok) { toast('Não consegui usar essa imagem.'); return; }
+      closeModals(); sfx('unlock'); toast('📸 ' + name + ' entrou no jogo!');
+      buildCharCards(); openModal('mdChars'); refreshMenu(); startDemo();
+    });
+  }
+  function removePhoto() {
+    const d = Save.data;
+    d.photo = ''; d.photoName = 'Meu Personagem';
+    if (d.selectedChar === 'foto') d.selectedChar = 'robot';
+    Save.save(); CT.setPhotoFromDataURL('');
+    sfx('click'); buildCharCards(); refreshMenu(); startDemo(); toast('Foto removida.');
+  }
+  function bindPhoto() {
+    const cv = document.getElementById('photoCanvas');
+    const pos = (e) => { const r = cv.getBoundingClientRect(); return { x: (e.clientX - r.left) * (280 / r.width), y: (e.clientY - r.top) * (280 / r.height) }; };
+    cv.addEventListener('pointerdown', (e) => { if (!PH.img) return; PH.drag = { p: pos(e), x: PH.x, y: PH.y }; try { cv.setPointerCapture(e.pointerId); } catch (_) {} cv.style.cursor = 'grabbing'; });
+    cv.addEventListener('pointermove', (e) => { if (!PH.drag) return; const p = pos(e); PH.x = PH.drag.x + (p.x - PH.drag.p.x); PH.y = PH.drag.y + (p.y - PH.drag.p.y); photoClamp(); photoDraw(); });
+    const up = () => { PH.drag = null; cv.style.cursor = 'grab'; };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', (e) => { e.preventDefault(); const z = document.getElementById('photoZoom'); z.value = Math.max(1, Math.min(3, +z.value - Math.sign(e.deltaY) * 0.1)); z.oninput(); }, { passive: false });
+    const z = document.getElementById('photoZoom');
+    z.oninput = () => { PH.zoom = +z.value; photoClamp(); photoDraw(); };
+    const f = document.getElementById('photoFile');
+    document.getElementById('btnPhotoPick').onclick = () => { sfx('click'); f.value = ''; f.click(); };
+    f.onchange = () => photoLoadFile(f.files && f.files[0]);
+    document.getElementById('btnPhotoSave').onclick = photoSave;
+  }
+
   function buildCharCards() {
     el.charCards.innerHTML = '';
     const d = Save.data;
     CT.CHARS.forEach((ch) => {
-      const owned = d.unlockedChars.includes(ch.id);
+      const owned = ch.photo ? !!(d.photo && CT.photoCanvas) : d.unlockedChars.includes(ch.id);
       const card = document.createElement('div');
       card.className = 'card' + (d.selectedChar === ch.id ? ' sel' : '') + (owned ? '' : '');
       const cv = document.createElement('canvas');
@@ -8177,10 +8369,28 @@ three/build/three.module.js:
       CT.drawCharIcon(cv.getContext('2d'), ch.id, 76, 82, 56);
       const bars = Object.keys(ch.bars).map((k) => '<div>' + k + '<div class="bar"><i style="width:' + ch.bars[k] * 100 + '%"></i></div></div>').join('');
       card.appendChild(cv);
-      const h = document.createElement('h3'); h.textContent = ch.name; card.appendChild(h);
+      const h = document.createElement('h3'); h.textContent = CT.charName(ch.id); card.appendChild(h);
       const p = document.createElement('div'); p.textContent = ch.blurb; card.appendChild(p);
       const bw = document.createElement('div'); bw.className = 'bars'; bw.innerHTML = bars; card.appendChild(bw);
       const btn = document.createElement('button'); btn.className = 'btn';
+      if (ch.photo) {
+        const row = document.createElement('div'); row.className = 'row';
+        if (!owned) {
+          btn.textContent = '📷 Escolher foto'; btn.classList.add('primary');
+          btn.onclick = () => { sfx('click'); openPhotoModal(); };
+          row.appendChild(btn);
+        } else {
+          if (d.selectedChar === ch.id) { btn.textContent = '✔ Selecionado'; btn.disabled = true; }
+          else { btn.textContent = 'Escolher'; btn.onclick = () => { d.selectedChar = ch.id; Save.save(); sfx('click'); buildCharCards(); refreshMenu(); startDemo(); }; }
+          const b2 = document.createElement('button'); b2.className = 'btn'; b2.textContent = '✏ Editar';
+          b2.onclick = () => { sfx('click'); openPhotoModal(); };
+          const b3 = document.createElement('button'); b3.className = 'btn'; b3.textContent = '🗑';
+          b3.title = 'Remover foto';
+          b3.onclick = () => removePhoto();
+          row.appendChild(btn); row.appendChild(b2); row.appendChild(b3);
+        }
+        card.appendChild(row); el.charCards.appendChild(card); return;
+      }
       if (d.selectedChar === ch.id) { btn.textContent = '✔ Selecionado'; btn.disabled = true; }
       else if (owned) { btn.textContent = 'Escolher'; btn.onclick = () => { d.selectedChar = ch.id; Save.save(); sfx('click'); buildCharCards(); refreshMenu(); startDemo(); }; }
       else {
@@ -8283,6 +8493,7 @@ three/build/three.module.js:
     el.modePills.querySelectorAll('button').forEach((b) => (b.onclick = () => { A.unlock(); sfx('click'); S.mode = b.dataset.mode; Save.data.mode = S.mode; Save.save(); refreshMenu(); }));
     el.btnPlay.onclick = onPlay;
     el.btnScn.onclick = () => { A.unlock(); sfx('click'); buildScnCards(); openModal('mdScenarios'); };
+    bindPhoto();
     el.btnChar.onclick = () => { A.unlock(); sfx('click'); buildCharCards(); openModal('mdChars'); };
     el.btnMissions.onclick = () => { A.unlock(); sfx('click'); buildMissions(); openModal('mdMissions'); };
     el.btnRecords.onclick = () => { A.unlock(); sfx('click'); buildRecords(); openModal('mdRecords'); };
@@ -8352,6 +8563,8 @@ three/build/three.module.js:
     S.mode = Save.data.mode || 'caos';
     if (!CT.SCENARIOS[Save.data.selectedScn] || !unlockedScn(Save.data.selectedScn)) Save.data.selectedScn = 0;
     S.scn = Save.data.selectedScn;
+    if (Save.data.photo) CT.setPhotoFromDataURL(Save.data.photo, (ok) => { if (ok) { if (S.state === 'menu') startDemo(); } else if (Save.data.selectedChar === 'foto') { Save.data.selectedChar = 'robot'; Save.save(); refreshMenu(); } });
+    else if (Save.data.selectedChar === 'foto') Save.data.selectedChar = 'robot';
     A.apply(Save.data.settings);
     applyQuality();
     sizeFx();

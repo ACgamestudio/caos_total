@@ -1,26 +1,64 @@
-# CAOS TOTAL
+# 🎮 CAOS TOTAL
 
-Jogo casual 3D de navegador, em português, com Three.js, física arcade própria, pontuação, combos, recorde local, efeitos sonoros sintetizados e compartilhamento.
+Jogo de navegador: **mire, lance, derrube tudo e cause o caos**. Três.js (3D) + cannon-es (física) + Web Audio (sons e música sintetizados) + LocalStorage (progresso). Sem instalação, sem cadastro, sem servidor.
 
-## Executar
-1. Extraia `caos-total.zip`.
-2. Abra `index.html` em um navegador moderno com conexão à internet (o Three.js e a fonte são carregados por CDN).
-3. Clique em **JOGAR AGORA**.
-   - Arraste o mouse/dedo para trás para mirar e definir a força.
-   - Solte para lançar.
-   - `P` ou `Esc` pausa.
-   - Use o botão ♫ para ligar/desligar efeitos sonoros.
+## ▶ Como jogar (executar)
 
-Se o navegador restringir recursos ao abrir o arquivo diretamente, rode um servidor estático local:
-- Python: `python3 -m http.server 8000`
-- Acesse `http://localhost:8000`.
+**Jeito mais fácil:** dê dois cliques em `index.html` (ou em `caos-total-single.html`, que é tudo em um arquivo só). Funciona direto do disco em Chrome, Edge, Firefox e Safari.
 
-## Publicar
-Envie `index.html`, `style.css` e `game.js` para GitHub Pages, Netlify ou outro host estático. Não precisa de backend para a partida local, recordes ou compartilhamento de texto.
+**Com servidor local (recomendado para celular/rede):**
+```bash
+cd caos-total
+python3 -m http.server 8080      # ou: npx serve .
+# abra http://localhost:8080  (no celular: http://IP-DO-SEU-PC:8080)
+```
 
-## Observações
-- Recorde e moedas ficam no `localStorage` do navegador.
-- Compartilhamento usa Web Share API quando disponível e tenta copiar o texto como alternativa.
-- O código de desafio é um identificador local para compartilhar a tentativa; não existe ranking online.
-- O cenário 3D usa Three.js via CDN. Para uso offline, baixe a versão correspondente de Three.js e ajuste o caminho do script no `index.html`.
-- Esta é uma primeira versão jogável focada no modo principal de 60 segundos; os modos adicionais e replays ainda não estão implementados.
+## 🌐 Como publicar (grátis)
+
+| Opção | Passos |
+|---|---|
+| **Netlify Drop** | Acesse app.netlify.com/drop e arraste a pasta `caos-total` (ou só `caos-total-single.html` renomeado para `index.html`). |
+| **GitHub Pages** | Suba a pasta num repositório → *Settings → Pages → Deploy from branch → main / root*. |
+| **Vercel / Cloudflare Pages** | Importe o repositório; sem build, diretório de saída = raiz. |
+| **Qualquer hospedagem** | Envie todos os arquivos mantendo a pasta `lib/`. O Web Share (compartilhar) só funciona em HTTPS. |
+
+## 🕹 Controles
+
+| | Mouse | Toque | Teclado |
+|---|---|---|---|
+| Mirar e definir força | arraste **para trás** do boneco | idem | setas / WASD |
+| Lançar | solte | solte | Espaço / Enter |
+| Turbo no ar (1x) / pular (Sobrevivência) | clique | toque | Espaço |
+| Pausar / reiniciar / mudo | botão ⏸ | botão ⏸ | P (ou Esc) / R / M |
+
+**Lançamento rápido (1 toque):** *Ajustes → Lançamento rápido* — ângulo e força oscilam sozinhos, basta tocar.
+
+## 🧩 Modos
+- **Caos** – 60 s (o relógio começa no 1º lançamento); a fase se renova a cada lançamento e fica mais difícil.
+- **Desafio** – 12 desafios (derrubar caixas, acertar alvos, distância, barris, moedas), 3 lançamentos, até 3 estrelas.
+- **Sobrevivência** – corra, pule (duplo) e escape da serra que acelera.
+- **Recorde** – mesma fase fixa, tentativas ilimitadas, mostra a diferença para o seu melhor.
+
+**Cenários (desbloqueio por pontos totais):** Torre Instável (0) · Fábrica Caótica (8.000) · Pista de Trampolins (25.000) · Arena de Bolas e Barris (50.000) · Plataformas Suspensas (90.000) · Labirinto Neon (140.000).
+**Personagens (moedas):** Robô Desengonçado (grátis) · Boneco Inflável (120) · Alien Atrapalhado (300) · Gelatina Maluca (650). Diferenças são de atributos equilibrados; nada é pago.
+
+## 🔗 Social (tudo local e real)
+- **Compartilhar**: Web Share API (com a imagem do cartão) → se indisponível, copia o texto.
+- **Desafio diário**: mesma semente para todos no dia (cenário e obstáculos idênticos).
+- **Códigos de desafio** `CT-<cenário><semente>-<pontos>`: cole o código de um amigo em *🔑 Código* para jogar a mesma sequência de fases e tentar superar a pontuação.
+- **Replay** do melhor momento da rodada, em câmera lenta no clímax.
+- Não há ranking online: seria necessário um servidor, então foi deixado de fora de propósito.
+
+## 🗂 Arquivos
+```
+index.html  style.css  game.js        interface, modos, pontuação, entrada, compartilhamento
+world.js                              motor: Three.js + cannon-es (física 2.5D), partículas, câmera, replay
+levels.js                             cenários, desafios, eventos aleatórios, trechos da Sobrevivência
+characters.js  audio.js  storage.js  util.js
+lib/vendor.min.js                     Three.js + cannon-es empacotados (offline)
+tools/build-single.py                 gera caos-total-single.html
+```
+Dica: para criar um novo cenário, adicione um objeto em `CT.SCENARIOS` (levels.js) usando a API `B.*` (crate, barrel, target, pad, mover…).
+
+## ⚙ Desempenho
+Qualidade **Automática** reduz resolução, sombras e partículas se o FPS cair. A aba inativa pausa o jogo e o áudio. Erros (ex.: sem WebGL) aparecem numa tela clara com botão de recarregar.

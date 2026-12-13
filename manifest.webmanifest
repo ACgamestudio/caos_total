@@ -1,0 +1,11 @@
+{
+  "name": "CAOS TOTAL",
+  "short_name": "CAOS TOTAL",
+  "description": "Lance personagens malucos, derrube tudo e compartilhe o caos.",
+  "start_url": "./index.html",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#1a0b33",
+  "theme_color": "#2b1458",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

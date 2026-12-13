@@ -1,41 +1,175 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<meta name="theme-color" content="#17132f"><title>CAOS TOTAL — Lance, derrube, ria!</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#2b1458">
+<meta name="description" content="CAOS TOTAL — lance personagens malucos, derrube tudo e compartilhe o caos. Jogo grátis de navegador.">
+<title>CAOS TOTAL</title>
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<div id="app">
-  <canvas id="game"></canvas>
-  <div class="vignette"></div>
-  <header class="topbar">
-    <a class="brand" href="#" aria-label="Caos Total"><span class="brand-mark">✹</span><span>CAOS <b>TOTAL</b><small>FÍSICA • FIASCO • DIVERSÃO</small></span></a>
-    <div class="top-actions"><button id="soundBtn" class="icon-btn" aria-label="Som">♫</button><button id="pauseBtn" class="icon-btn" aria-label="Pausar" disabled>Ⅱ</button></div>
-  </header>
-  <section id="hud" class="hud hidden">
-    <div class="hud-stat"><small>PONTUAÇÃO</small><strong id="score">0</strong><em id="multiplier">×1</em></div>
-    <div class="timer-wrap"><div class="timer-label"><span>TEMPO DE CAOS</span><strong id="timer">60</strong></div><div class="timer-track"><div id="timerBar"></div></div></div>
-    <div class="hud-stat right"><small>RECORDE</small><strong id="best">0</strong></div>
-  </section>
-  <div id="toast" class="toast"></div>
-  <div id="aimHint" class="aim-hint hidden">PUXE PARA MIRAR <span>↙</span> SOLTE PARA LANÇAR!</div>
-  <main id="home" class="screen">
-    <div class="hero-copy">
-      <div class="eyebrow"><span class="pulse"></span> FÍSICA 100% DESCONTROLADA</div>
-      <h1>CAOS<br><span>TOTAL</span><i>!</i></h1>
-      <p>Um boneco. Uma missão. <b>Zero dignidade.</b><br>Arremesse, derrube tudo e transforme o desastre em pontos.</p>
-      <div class="hero-buttons"><button id="playBtn" class="primary-btn">JOGAR AGORA <span>↗</span></button><button id="howBtn" class="secondary-btn">COMO JOGAR ?</button></div>
-      <div class="micro-stats"><span>⚡ PARTIDAS DE 60 SEG</span><span>💥 COMBOS ABSURDOS</span><span>🏆 RECORDE LOCAL</span></div>
+<canvas id="gl"></canvas>
+<canvas id="fx"></canvas>
+
+<!-- ================= HUD ================= -->
+<div id="hud" class="hidden">
+  <div class="hud-top">
+    <div class="hud-left">
+      <div class="score-row"><span id="hudScore" class="score">0</span><span id="hudMult" class="mult hidden">x1</span></div>
+      <div id="hudBest" class="best"></div>
+      <div id="hudCombo" class="combo hidden"><i id="hudComboBar"></i><span id="hudComboTxt"></span></div>
     </div>
-    <div class="hero-art" aria-hidden="true"><div class="orbit orbit-a"></div><div class="orbit orbit-b"></div><div class="impact-star">POW!</div><div class="hero-character"><div class="char-shadow"></div><div class="char-body"><div class="eye eye-left"></div><div class="eye eye-right"></div><div class="mouth"></div><div class="patch"></div></div><div class="char-arm arm-left"></div><div class="char-arm arm-right"></div><div class="char-leg leg-left"></div><div class="char-leg leg-right"></div></div><div class="floating-box box-one"></div><div class="floating-box box-two"></div><div class="floating-ball"></div><div class="speed-lines"></div></div>
-    <div class="bottom-note"><span>FEITO PARA DAR ERRADO.</span><span>© CAOS TOTAL</span></div>
-  </main>
-  <section id="how" class="modal hidden"><div class="modal-card"><button class="close-btn" data-close>×</button><div class="eyebrow">GUIA DE SOBREVIVÊNCIA</div><h2>É SIMPLES.<br><span>MAIS OU MENOS.</span></h2><div class="guide"><div><b>01</b><span>🖱️</span><p><strong>PUXE</strong><br>Arraste para trás para mirar e carregar força.</p></div><div><b>02</b><span>🚀</span><p><strong>SOLTE</strong><br>O boneco voa. A física decide o resto.</p></div><div><b>03</b><span>💥</span><p><strong>CAUSE CAOS</strong><br>Derrube objetos em sequência para multiplicar pontos.</p></div></div><button class="primary-btn full" id="gotItBtn">ENTENDI. VAMOS AO CAOS!</button></div></section>
-  <section id="pause" class="modal hidden"><div class="modal-card compact"><div class="eyebrow">PAUSA TÁTICA</div><h2>RESPIRA.<br><span>OU NÃO.</span></h2><p>O caos está esperando por você.</p><button class="primary-btn full" id="resumeBtn">CONTINUAR ▶</button><button class="secondary-btn full" id="restartPauseBtn">RECOMEÇAR ↻</button></div></section>
-  <section id="results" class="modal hidden"><div class="modal-card result-card"><div class="result-icon">✹</div><div class="eyebrow">FIM DE RODADA</div><h2 id="resultTitle">CAOS ABSOLUTO!</h2><p id="resultSubtitle">A física vai precisar de terapia.</p><div class="result-score"><small>SUA PONTUAÇÃO</small><strong id="finalScore">0</strong><span id="newRecord" class="record-pill hidden">✦ NOVO RECORDE!</span></div><div class="result-grid"><div><small>OBJETOS DERRUBADOS</small><b id="finalHits">0</b></div><div><small>MELHOR COMBO</small><b id="finalCombo">×1</b></div><div><small>MOEDAS GANHAS</small><b id="finalCoins">0</b></div></div><div class="result-actions"><button class="primary-btn" id="againBtn">REVANCHE ↻</button><button class="secondary-btn" id="shareBtn">COMPARTILHAR ↗</button></div><p class="share-note" id="shareNote"></p></div></section>
-  <footer class="game-footer hidden" id="gameFooter"><span>ARRASTE PARA MIRAR • SOLTE PARA LANÇAR</span><span>ESC / P = PAUSAR</span></footer>
+    <div class="hud-center">
+      <div id="hudTimer" class="timer">60</div>
+      <div id="hudTimerBar" class="timerbar"><i></i></div>
+      <div id="hudObjective" class="objective hidden"></div>
+      <div id="hudInfo" class="info"></div>
+    </div>
+    <div class="hud-right">
+      <button id="btnPause" class="icon-btn" aria-label="Pausar">⏸</button>
+      <button id="btnMute" class="icon-btn" aria-label="Som">🔊</button>
+    </div>
+  </div>
+  <div id="turboBadge" class="turbo hidden"></div>
+  <div id="chaser" class="chaser hidden"><i></i><span>SERRA</span></div>
+  <div id="powerWrap" class="power hidden"><div class="power-bar"><i id="powerFill"></i></div><span id="powerTxt">FORÇA 0%</span></div>
+  <div id="hint" class="hint"></div>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+
+<div id="floaters"></div>
+<div id="banner" class="banner"></div>
+<div id="tutorial" class="tutorial hidden"><div class="hand">👆</div><div class="tut-txt" id="tutTxt">ARRASTE PARA TRÁS E SOLTE!</div></div>
+<div id="flash" class="flash"></div>
+<div id="toasts"></div>
+
+<!-- ================= MENU ================= -->
+<section id="scMenu" class="screen menu hidden">
+  <div class="menu-top">
+    <div class="pill coins">🪙 <b id="menuCoins">0</b></div>
+    <button id="btnMuteMenu" class="icon-btn" aria-label="Som">🔊</button>
+  </div>
+  <div class="menu-body">
+    <h1 class="logo" aria-label="CAOS TOTAL">
+      <span class="l1"><i>C</i><i>A</i><i>O</i><i>S</i></span>
+      <span class="l2"><i>T</i><i>O</i><i>T</i><i>A</i><i>L</i></span>
+    </h1>
+    <p class="tag">Mire. Lance. Cause o caos!</p>
+    <div id="modePills" class="mode-pills">
+      <button data-mode="caos" class="pill-btn">🔥 Caos</button>
+      <button data-mode="desafio" class="pill-btn">🎯 Desafio</button>
+      <button data-mode="sobrev" class="pill-btn">🏃 Sobrevivência</button>
+      <button data-mode="recorde" class="pill-btn">🏆 Recorde</button>
+    </div>
+    <p id="modeDesc" class="mode-desc"></p>
+    <button id="btnPlay" class="btn big primary">▶ JOGAR</button>
+    <div class="menu-sel">
+      <button id="btnScn" class="btn sel"></button>
+      <button id="btnChar" class="btn sel"></button>
+    </div>
+    <div class="menu-grid">
+      <button id="btnDaily" class="btn small">📅 Desafio diário</button>
+      <button id="btnCode" class="btn small">🔑 Código</button>
+      <button id="btnMissions" class="btn small">⭐ Missões</button>
+      <button id="btnRecords" class="btn small">🏅 Recordes</button>
+      <button id="btnSettings" class="btn small">⚙️ Ajustes</button>
+    </div>
+    <div id="menuBest" class="menu-foot"></div>
+  </div>
+</section>
+
+<!-- ================= PAUSA ================= -->
+<section id="scPause" class="screen dim hidden">
+  <div class="panel narrow">
+    <h2>PAUSADO</h2>
+    <button id="btnResume" class="btn big primary">▶ Continuar</button>
+    <button id="btnRestart" class="btn">↻ Reiniciar</button>
+    <button id="btnPauseSettings" class="btn">⚙️ Ajustes</button>
+    <button id="btnQuit" class="btn">🏠 Sair para o menu</button>
+  </div>
+</section>
+
+<!-- ================= RESULTADO ================= -->
+<section id="scResult" class="screen dim hidden">
+  <div class="panel result">
+    <div id="resTitle" class="res-title">FIM DE JOGO</div>
+    <div id="resBadge" class="res-badge hidden">🏆 NOVO RECORDE!</div>
+    <div id="resScore" class="res-score">0</div>
+    <div id="resDiff" class="res-diff"></div>
+    <div id="resStars" class="res-stars hidden"></div>
+    <div id="resStats" class="res-stats"></div>
+    <p id="resPhrase" class="res-phrase"></p>
+    <div id="resNotes" class="res-notes"></div>
+    <canvas id="shareCanvas" width="540" height="675" class="share-canvas"></canvas>
+    <div id="resCode" class="res-code"></div>
+    <button id="btnAgain" class="btn big primary">↻ JOGAR DE NOVO</button>
+    <button id="btnNext" class="btn primary hidden">Próximo desafio ▶</button>
+    <div class="row">
+      <button id="btnShare" class="btn">📤 Compartilhar</button>
+      <button id="btnReplay" class="btn">🎬 Replay</button>
+      <button id="btnResMenu" class="btn">🏠 Menu</button>
+    </div>
+  </div>
+</section>
+
+<div id="replayBar" class="replay-bar hidden"><span>🎬 REPLAY — melhor momento</span><button id="btnReplayClose" class="btn small">✕ Fechar</button></div>
+
+<!-- ================= MODAIS ================= -->
+<section id="mdScenarios" class="modal hidden">
+  <div class="panel"><button class="x" data-close>✕</button><h2>Cenários</h2><p class="sub">Some pontos para desbloquear novos cenários.</p><div id="scnCards" class="cards"></div></div>
+</section>
+<section id="mdChars" class="modal hidden">
+  <div class="panel"><button class="x" data-close>✕</button><h2>Personagens</h2><p class="sub">Ganhe moedas jogando. Nada de pagar!</p><div id="charCards" class="cards"></div></div>
+</section>
+<section id="mdChallenges" class="modal hidden">
+  <div class="panel"><button class="x" data-close>✕</button><h2>Modo Desafio</h2><p class="sub">3 lançamentos por desafio. Quanto antes vencer, mais estrelas!</p><div id="chalCards" class="cards"></div></div>
+</section>
+<section id="mdMissions" class="modal hidden">
+  <div class="panel"><button class="x" data-close>✕</button><h2>Missões</h2><p class="sub">Complete e ganhe moedas.</p><div id="missionList" class="list"></div></div>
+</section>
+<section id="mdRecords" class="modal hidden">
+  <div class="panel"><button class="x" data-close>✕</button><h2>Recordes</h2><div id="recordsBody"></div></div>
+</section>
+<section id="mdCode" class="modal hidden">
+  <div class="panel narrow"><button class="x" data-close>✕</button><h2>Código de desafio</h2>
+    <p class="sub">Cole o código de um amigo para jogar o mesmo cenário e tentar superar a pontuação dele.</p>
+    <input id="codeInput" class="input" placeholder="CT-0ABC12-3500" autocomplete="off" autocapitalize="characters" spellcheck="false">
+    <div id="codeMsg" class="code-msg"></div>
+    <button id="btnCodeGo" class="btn big primary">▶ Jogar este desafio</button>
+  </div>
+</section>
+<section id="mdSettings" class="modal hidden">
+  <div class="panel narrow"><button class="x" data-close>✕</button><h2>Ajustes</h2>
+    <label class="set"><span>🔊 Volume geral</span><input id="setMaster" type="range" min="0" max="1" step="0.05"></label>
+    <label class="set"><span>🎵 Música</span><input id="setMusic" type="range" min="0" max="1" step="0.05"></label>
+    <label class="set chk"><span>🔇 Silenciar tudo</span><input id="setMute" type="checkbox"></label>
+    <label class="set chk" id="rowVibrate"><span>📳 Vibração</span><input id="setVibrate" type="checkbox"></label>
+    <label class="set chk"><span>👆 Lançamento rápido (1 toque)</span><input id="setQuick" type="checkbox"></label>
+    <label class="set chk"><span>📸 Tremor de câmera</span><input id="setShake" type="checkbox"></label>
+    <label class="set"><span>🖥 Qualidade gráfica</span>
+      <select id="setQuality"><option value="auto">Automática</option><option value="high">Alta</option><option value="med">Média</option><option value="low">Baixa</option></select></label>
+    <p class="sub small">Teclado: setas/WASD ajustam a mira · Espaço lança e usa o turbo · P pausa · R reinicia · M silencia.</p>
+    <button id="btnReset" class="btn danger">🗑 Apagar progresso</button>
+  </div>
+</section>
+
+<!-- ================= ERRO / CARREGANDO ================= -->
+<section id="scError" class="screen dim hidden">
+  <div class="panel narrow"><h2>Ops! 😵</h2><p id="errMsg" class="sub"></p><button id="btnReload" class="btn big primary">↻ Recarregar</button></div>
+</section>
+<section id="scLoading" class="screen"><div class="loading"><div class="spinner"></div><div>Montando o caos…</div></div></section>
+
+<noscript><div style="position:fixed;inset:0;display:grid;place-items:center;background:#1b0b3a;color:#fff;font:700 20px sans-serif;text-align:center;padding:24px">O CAOS TOTAL precisa de JavaScript ativado.</div></noscript>
+
+<script src="lib/vendor.min.js"></script>
+<script src="util.js"></script>
+<script src="storage.js"></script>
+<script src="audio.js"></script>
+<script src="characters.js"></script>
+<script src="levels.js"></script>
+<script src="world.js"></script>
 <script src="game.js"></script>
-</body></html>
+</body>
+</html>

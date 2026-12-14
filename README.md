@@ -68,3 +68,12 @@ Qualidade **Automática** reduz resolução, sombras e partículas se o FPS cair
 
 - **Mundo persistente no modo Caos:** o que você destrói continua destruído entre os lançamentos. A fase só é trocada quando você limpa ~70% (**FASE LIMPA!** +400 pontos) ou depois de 6 lançamentos (**NOVA FASE!**). O modo Recorde continua recomeçando a cada tentativa, de propósito (mesma fase = comparação justa).
 - **Personagem com foto:** em *Personagens → Meu Personagem* escolha uma foto, ajuste no círculo (arraste + zoom), dê um nome e pronto. A foto é reduzida para 256×256 e guardada apenas no LocalStorage do seu aparelho; nada é enviado para servidor algum. Ela também aparece no cartão de compartilhamento. Use fotos de pessoas que topam a brincadeira.
+
+## Visual realista (v3)
+
+- Iluminação PBR com tone mapping ACES, reflexos de ambiente gerados do céu de cada cenário, sombras suaves e névoa atmosférica.
+- Pós-processamento: bloom (qualidade média e alta) e oclusão ambiente GTAO (só na alta). Em aparelhos fracos a qualidade automática desliga os efeitos.
+- Texturas 100% procedurais com cor, relevo (normal map) e rugosidade: madeira, concreto, grama, metal escovado, barril.
+- Cenário Torre e Trampolins com montanhas em camadas, pinheiros, pedras, nuvens e sol; os demais ganharam cores e materiais mais realistas.
+- Personagens com materiais físicos: metal pintado, vinil brilhante, pele com poros e gelatina translúcida.
+- A versão cartoon anterior está em `caos-total-cartoon.html`.

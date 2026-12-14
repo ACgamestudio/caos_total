@@ -43,7 +43,7 @@
     {
       id: 'fabrica', name: 'Fábrica Caótica', unlock: 8000, warm: 70, emoji: '⚙️',
       desc: 'Hélices, pistões e paredes que se mexem.',
-      theme: { sky: ['#2a1760', '#5b3a9e', '#ff9a56'], fog: '#7b4a9a', ground: '#8f7bd6', cap: '#ff8a1f', hemiSky: '#e0d0ff', hemiGround: '#5a3a8a', sun: '#ffd9a8', decor: 'factory', card: ['#7c3aed', '#ff8a1f'] },
+      theme: { sky: ['#2a1760', '#5b3a9e', '#ff9a56'], fog: '#7b4a9a', ground: '#8a8c9a', cap: '#d9822b', hemiSky: '#e0d0ff', hemiGround: '#5a3a8a', sun: '#ffd9a8', decor: 'factory', card: ['#7c3aed', '#ff8a1f'] },
       build(B, rng, d) {
         B.setBounds({ endX: 112, killY: -12 });
         B.ground(-20, 116, {});
@@ -74,7 +74,7 @@
     {
       id: 'trampolim', name: 'Pista de Trampolins', unlock: 25000, warm: 70, emoji: '🌈',
       desc: 'Trampolins gigantes: quanto mais quica, mais voa!',
-      theme: { sky: ['#6c4cf0', '#ff9ad0', '#ffe9a8'], fog: '#ffd9ec', ground: '#7fe0ff', cap: '#ffd23f', hemiSky: '#fff0ff', hemiGround: '#8a6ad8', sun: '#fff4d6', decor: 'candy', card: ['#ff7ac8', '#6cc4ff'] },
+      theme: { sky: ['#3b5fb8', '#f2a77a', '#ffd9a0'], fog: '#f0c9a0', ground: '#d8c3a0', cap: '#8dbb55', hemiSky: '#ffe6c8', hemiGround: '#8a6a4a', sun: '#ffd9a0', sunI: 2.6, decor: 'hills', card: ['#ff9a5e', '#6cc4ff'] },
       build(B, rng, d) {
         B.setBounds({ endX: 140, killY: -12 });
         B.ground(-20, 146, {});
@@ -99,7 +99,7 @@
     {
       id: 'arena', name: 'Arena de Bolas e Barris', unlock: 50000, warm: 190, emoji: '🛢️',
       desc: 'Piscina de bolas, barris explosivos e muito rolo.',
-      theme: { sky: ['#1a2a6c', '#3a7bd5', '#7fe0ff'], fog: '#9ad8ff', ground: '#3a6ea8', cap: '#ffd23f', hemiSky: '#d6ecff', hemiGround: '#47367a', sun: '#fff7e0', decor: 'arena', card: ['#38bdf8', '#7c3aed'] },
+      theme: { sky: ['#1a2a6c', '#3a7bd5', '#7fe0ff'], fog: '#9ad8ff', ground: '#b9b2a4', cap: '#ffd23f', hemiSky: '#d6ecff', hemiGround: '#47367a', sun: '#fff7e0', decor: 'arena', card: ['#38bdf8', '#7c3aed'] },
       build(B, rng, d) {
         B.setBounds({ endX: 76, killY: -12 });
         B.ground(-20, 80, {});
@@ -126,7 +126,7 @@
     {
       id: 'ilhas', name: 'Plataformas Suspensas', unlock: 90000, warm: 70, emoji: '🏝️',
       desc: 'Pule de ilha em ilha. Cair é eliminação!',
-      theme: { sky: ['#1b0f4a', '#6a3fb8', '#ff7ab0'], fog: '#c06aa8', ground: '#8f6ae0', cap: '#ffd23f', hemiSky: '#e4d0ff', hemiGround: '#6a2a8a', sun: '#ffc9e0', decor: 'void', card: ['#ff7ab0', '#6a3fb8'] },
+      theme: { sky: ['#1b0f4a', '#6a3fb8', '#ff7ab0'], fog: '#c06aa8', ground: '#7d7168', cap: '#79b24a', grassCap: true, hemiSky: '#e4d0ff', hemiGround: '#6a2a8a', sun: '#ffc9e0', decor: 'void', card: ['#ff7ab0', '#6a3fb8'] },
       build(B, rng, d) {
         B.setBounds({ killY: -12 });
         B.lava(-10);
@@ -167,7 +167,7 @@
     {
       id: 'labirinto', name: 'Labirinto Neon', unlock: 140000, warm: 90, emoji: '🌀',
       desc: 'Paredes, portas de caixas e barris no escuro.',
-      theme: { sky: ['#0a0524', '#1d0f52', '#3b1a8a'], fog: '#2a1470', ground: '#2a1d6e', cap: '#38bdf8', hemiSky: '#b7a8ff', hemiGround: '#1a0f4a', sun: '#c9b8ff', sunI: 1.9, hemiI: 1.1, decor: 'neon', card: ['#38bdf8', '#ff3d6e'] },
+      theme: { sky: ['#0a0524', '#1d0f52', '#3b1a8a'], fog: '#2a1470', ground: '#2b3046', cap: '#38bdf8', hemiSky: '#b7a8ff', hemiGround: '#1a0f4a', sun: '#c9b8ff', sunI: 1.9, hemiI: 1.1, decor: 'neon', card: ['#38bdf8', '#ff3d6e'] },
       build(B, rng, d) {
         B.setBounds({ endX: 128, killY: -12 });
         B.ground(-20, 132, { color: '#2a1d6e', capColor: '#38bdf8' });

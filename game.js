@@ -1051,6 +1051,7 @@
   // ---------------------------------------------------------------------- mira
   function aimTick(sd, dt) {
     const L = E.get(), pl = L.player, a = S.aim, K = S.keys;
+    L.hold = true; // mexedores ficam parados enquanto você mira: nada cai antes do lançamento
     E.step(sd);
     E.cam.tx = L.anchor.x + aimOffset(); E.cam.ty = 6; E.cam.speed = 0;
     const quick = Save.data.settings.quick;

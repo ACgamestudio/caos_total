@@ -45,13 +45,33 @@
   };
 
   // ================= 3D =================
+  // normal map procedural de "poros"/imperfeições, compartilhado por todos os personagens
+  CT.skinNormal = function () {
+    if (CT._skinN) return CT._skinN;
+    const W = 128, cv = document.createElement('canvas'); cv.width = cv.height = W;
+    const g = cv.getContext('2d'), im = g.createImageData(W, W), h = new Float32Array(W * W);
+    const r = (x, y) => { let n = (x * 374761393 + y * 668265263) | 0; n = (n ^ (n >>> 13)) * 1274126177 | 0; return ((n ^ (n >>> 16)) >>> 0) / 4294967295; };
+    const vn = (x, y) => { const xi = Math.floor(x), yi = Math.floor(y), fx = x - xi, fy = y - yi, u = fx * fx * (3 - 2 * fx), v = fy * fy * (3 - 2 * fy), m = (a) => ((a % 16) + 16) % 16; const a = r(m(xi), m(yi)), b = r(m(xi + 1), m(yi)), c = r(m(xi), m(yi + 1)), d = r(m(xi + 1), m(yi + 1)); return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v; };
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) h[y * W + x] = vn(x / 8, y / 8) * 0.6 + vn(x / 3, y / 3) * 0.4;
+    for (let y = 0; y < W; y++) for (let x = 0; x < W; x++) {
+      const a = (xx, yy) => h[((yy + W) % W) * W + ((xx + W) % W)];
+      const nx = -(a(x + 1, y) - a(x - 1, y)) * 2.2, ny = (a(x, y + 1) - a(x, y - 1)) * 2.2, l = Math.hypot(nx, ny, 1), i = (y * W + x) * 4;
+      im.data[i] = (nx / l * 0.5 + 0.5) * 255; im.data[i + 1] = (ny / l * 0.5 + 0.5) * 255; im.data[i + 2] = (1 / l * 0.5 + 0.5) * 255; im.data[i + 3] = 255;
+    }
+    g.putImageData(im, 0, 0);
+    const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(2, 2);
+    return (CT._skinN = t);
+  };
+
   CT.makeCharacter = function (id) {
     const THREE = window.THREE;
     const root = new THREE.Group();
     const body = new THREE.Group();
     root.add(body);
 
-    const M = (color, o) => new THREE.MeshStandardMaterial(Object.assign({ color, roughness: 0.55, metalness: 0.05 }, o || {}));
+    const M = (color, o) => new THREE.MeshPhysicalMaterial(Object.assign({ color, roughness: 0.5, metalness: 0.0 }, o || {}));
+    const skin = CT.skinNormal();
+    const OUTLINE = false; // visual realista: sem contorno de desenho
     const dark = new THREE.MeshBasicMaterial({ color: 0x1a0b33, side: THREE.BackSide });
     const G = CT._charGeo || (CT._charGeo = (function () {
       const cz = new THREE.CylinderGeometry(1, 1, 1, 40); cz.rotateX(Math.PI / 2);
@@ -66,7 +86,7 @@
       m.position.set(x || 0, y || 0, z || 0);
       m.castShadow = true;
       (parent || body).add(m);
-      if (outline) {
+      if (outline && OUTLINE) {
         const o = new THREE.Mesh(geo, dark);
         const t = 0.07;
         o.scale.set(1 + t / sx, 1 + t / sy, 1 + t / sz);
@@ -75,9 +95,9 @@
       return m;
     }
 
-    const white = M(0xffffff, { roughness: 0.3 });
-    const black = M(0x1a0b33, { roughness: 0.4 });
-    const mouthMat = M(0x5b0f2a, { roughness: 0.6 });
+    const white = M(0xf4f1ea, { roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.03 });
+    const black = M(0x0b0614, { roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.02 });
+    const mouthMat = M(0x4a0b22, { roughness: 0.45, clearcoat: 0.5 });
     const parts = {};
 
     function face(parent, ex, ey, ez, er, py) {
@@ -100,9 +120,9 @@
 
     parts.id = id;
     if (id === 'foto') {
-      const rim = M(0xff8a1f, { roughness: 0.4 });
-      const yellow = M(0xffd23f, { roughness: 0.35 });
-      const faceMat = new THREE.MeshBasicMaterial({ map: CT.photoTexture() });
+      const rim = M(0xff8a1f, { roughness: 0.3, metalness: 0.7, clearcoat: 0.6 });
+      const yellow = M(0xffd23f, { roughness: 0.25, metalness: 0.8, clearcoat: 0.6 });
+      const faceMat = new THREE.MeshPhysicalMaterial({ map: CT.photoTexture(), roughness: 0.35, clearcoat: 0.8, clearcoatRoughness: 0.1 });
       const backMat = M(0x7c3aed);
       const coin = S(G.cylZ, [rim, faceMat, backMat], 0.62, 0.62, 0.34, 0, 0, 0, body, true);
       const ring = new THREE.Mesh(G.torus, yellow);
@@ -114,10 +134,13 @@
       parts.legR = limb(body, 0.26, -0.58, rim, 0.34, 0.14);
       parts.coin = coin;
     } else if (id === 'robot') {
-      const metal = M(0x6d5cff, { metalness: 0.35, roughness: 0.4 });
-      const light = M(0xdfe6ff, { metalness: 0.3, roughness: 0.35 });
-      const orange = M(0xff8a1f, { emissive: 0x552200, emissiveIntensity: 0.4 });
+      const metal = M(0x5a49e8, { metalness: 0.85, roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.15, normalMap: skin, normalScale: new THREE.Vector2(0.25, 0.25) });
+      const light = M(0xe4e9f5, { metalness: 0.9, roughness: 0.22, clearcoat: 0.6, clearcoatRoughness: 0.2, normalMap: skin, normalScale: new THREE.Vector2(0.2, 0.2) });
+      const orange = M(0xff8a1f, { emissive: 0xff5a00, emissiveIntensity: 1.2, roughness: 0.3 });
+      const rivet = M(0x2a2a32, { metalness: 1, roughness: 0.3 });
       S(box, metal, 0.95, 0.8, 0.8, 0, -0.18, 0, body, true);
+      for (const [rx, ry] of [[-0.4, 0.12], [0.4, 0.12], [-0.4, -0.48], [0.4, -0.48]]) S(sph, rivet, 0.045, 0.045, 0.03, rx, ry, 0.41, body, false);
+      S(box, rivet, 0.7, 0.03, 0.02, 0, -0.45, 0.405, body, false);
       const head = new THREE.Group();
       head.position.set(0, 0.5, 0);
       body.add(head);
@@ -134,8 +157,8 @@
       parts.legR = limb(body, 0.26, -0.55, light, 0.4, 0.13);
       S(box, orange, 0.5, 0.18, 0.05, 0, -0.2, 0.42, body, false);
     } else if (id === 'inflavel') {
-      const orange = M(0xff8a1f, { roughness: 0.25 });
-      const yellow = M(0xffd23f, { roughness: 0.25 });
+      const orange = M(0xff8a1f, { roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.12, sheen: 0.4, sheenColor: new THREE.Color(0xffd0a0), normalMap: skin, normalScale: new THREE.Vector2(0.12, 0.12) });
+      const yellow = M(0xffd23f, { roughness: 0.2, clearcoat: 1, clearcoatRoughness: 0.1, normalMap: skin, normalScale: new THREE.Vector2(0.1, 0.1) });
       S(sph, orange, 0.66, 0.66, 0.62, 0, 0, 0, body, true);
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.1, 10, 28), yellow);
       ring.rotation.x = Math.PI / 2;
@@ -151,9 +174,9 @@
       parts.legL = limb(body, -0.25, -0.58, orange, 0.28, 0.17);
       parts.legR = limb(body, 0.25, -0.58, orange, 0.28, 0.17);
     } else if (id === 'alien') {
-      const green = M(0x7ee05a, { roughness: 0.45 });
-      const green2 = M(0x4fb83a, { roughness: 0.5 });
-      const glow = M(0xffd23f, { emissive: 0xffa800, emissiveIntensity: 0.9 });
+      const green = M(0x6fd04d, { roughness: 0.38, sheen: 1, sheenRoughness: 0.4, sheenColor: new THREE.Color(0xc8ff9a), clearcoat: 0.35, clearcoatRoughness: 0.4, normalMap: skin, normalScale: new THREE.Vector2(0.7, 0.7) });
+      const green2 = M(0x45a832, { roughness: 0.42, sheen: 0.8, sheenColor: new THREE.Color(0xa6f080), clearcoat: 0.3, normalMap: skin, normalScale: new THREE.Vector2(0.7, 0.7) });
+      const glow = M(0xffd23f, { emissive: 0xffa800, emissiveIntensity: 1.6, roughness: 0.2 });
       S(sph, green2, 0.38, 0.4, 0.34, 0, -0.45, 0, body, true);
       S(sph, green, 0.62, 0.52, 0.55, 0, 0.12, 0, body, true);
       face(body, 0.23, 0.2, 0.46, 0.2, -0.12);
@@ -170,13 +193,13 @@
       parts.legR = limb(body, 0.14, -0.78, green2, 0.28, 0.09);
     } else {
       // gelatina
-      const jelly = M(0xff4fa8, { roughness: 0.12, metalness: 0.0, transparent: true, opacity: 0.88, emissive: 0x7a1050, emissiveIntensity: 0.35 });
-      const bub = M(0xffc2e6, { roughness: 0.1, transparent: true, opacity: 0.85 });
+      const jelly = M(0xff3d9e, { roughness: 0.06, metalness: 0.0, transparent: true, opacity: 0.86, emissive: 0x8a1058, emissiveIntensity: 0.4, clearcoat: 1, clearcoatRoughness: 0.02, ior: 1.45, specularIntensity: 1, sheen: 0.5, sheenColor: new THREE.Color(0xffa0d8) });
+      const bub = M(0xffd0ec, { roughness: 0.04, transparent: true, opacity: 0.8, clearcoat: 1 });
       parts.jelly = S(sph, jelly, 0.66, 0.6, 0.62, 0, 0, 0, body, false);
       S(sph, bub, 0.1, 0.1, 0.1, -0.3, -0.25, 0.15, body, false);
       S(sph, bub, 0.07, 0.07, 0.07, 0.34, -0.3, 0.1, body, false);
       S(sph, bub, 0.12, 0.12, 0.12, 0.28, 0.3, -0.2, body, false);
-      S(sph, M(0xffe9a8, { emissive: 0xffd23f, emissiveIntensity: 0.5 }), 0.18, 0.18, 0.14, 0, -0.38, -0.2, body, false);
+      S(sph, M(0xffe9a8, { emissive: 0xffd23f, emissiveIntensity: 0.8, roughness: 0.2 }), 0.18, 0.18, 0.14, 0, -0.38, -0.2, body, false);
       face(body, 0.22, 0.12, 0.54, 0.15, -0.14);
       parts.mouth.scale.set(0.22, 0.12, 0.1);
     }
